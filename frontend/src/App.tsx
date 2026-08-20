@@ -5,8 +5,15 @@ type Analysis = {
   originalPrompt : string,
   reformulatedPrompt: string} 
 
+type FeasibilityStatus = 
+  | "feasible"
+  | "feasible_with_simplifications"
+  | "incomplete"
+  | "out_of_scope";
+
+
 type Feasibility = { 
-  status: string;
+  status: FeasibilityStatus;
   reason: string;
   simplifications: string[]
 }
@@ -22,6 +29,7 @@ function App() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [feasibility, setFeasibility] = useState<Feasibility | null>(null);
   const [feasibilityError, setFeasibilityError] = useState<string| null>(null);
+  const [simplificationsAccepted, setSimplificationAccepted] = useState(false);
 
   
   async function checkServer() {
@@ -51,6 +59,7 @@ function App() {
     setValidationError(null);
     setFeasibilityError(null);
     setFeasibility(null);
+    setSimplificationAccepted(false)
     try
     {
     const result = await fetch("http://localhost:3000/api/analyze",{
@@ -99,6 +108,7 @@ function App() {
   async function handleCheckFeasibility() {
     setFeasibilityError(null);
     setFeasibility(null);
+    setSimplificationAccepted(false)
 
     if(validatedPrompt === null)
       {
@@ -131,6 +141,11 @@ function App() {
       console.log(erreur)
       setFeasibilityError("Impossible d'avoir de réponse du serveur")
     }
+  }
+
+  function handleSimplificationAccept()
+  {
+    setSimplificationAccepted(true);
   }
 
   return (
@@ -169,7 +184,8 @@ function App() {
           setValidatedPrompt(null);
           setValidationError(null);
           setFeasibility(null);
-          setFeasibilityError(null)}}
+          setFeasibilityError(null);
+          setSimplificationAccepted(false)}}
          
       />
        )}
@@ -177,9 +193,23 @@ function App() {
       {validatedPrompt && (<p> La reformulation est : {validatedPrompt} </p>)}
       {validationError && (<p> {validationError} </p>)}
       {validatedPrompt && (<button type="button" onClick={handleCheckFeasibility}> Vérifier la faisabilité</button>)}
-      {feasibility && (<div><p> Statut : {feasibility.status} </p>
-                      <p> raison : {feasibility.reason} </p></div>)}
-      {feasibilityError && (<p>{feasibilityError}</p>)}
+      {feasibility && (<div>
+                        <p> Statut : {feasibility.status} </p>
+                        <p> raison : {feasibility.reason} </p>
+                     
+                      {feasibility.simplifications.length > 0 && feasibility.status === "feasible_with_simplifications" && (
+                        <div>
+                          <p>Simplifications proposées :</p>
+                          <ul>
+                            {feasibility.simplifications.map(simplification=> (<li key={simplification}> {simplification} </li>))}
+                          </ul>
+                          { !simplificationsAccepted &&  
+                          (<button type="button" onClick={handleSimplificationAccept}>Accepter les simplifications</button>) }
+                          {simplificationsAccepted && (<div> Simplifications acceptées </div>)}
+                        </div>
+                      )}
+                      </div>)}
+      {feasibilityError && (<p>{feasibilityError}</p>)}  
     </div>
   );
 }

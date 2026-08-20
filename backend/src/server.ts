@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import { stringify } from "node:querystring";
 
 const app = express();
 const PORT = 3000;
@@ -49,12 +50,39 @@ app.post("/api/check", (request, response) => {
     return;
   }
 
+  const normalizedPrompt = prompt.trim().toLowerCase();
+  let status = "feasible";
+  let reason = "La demande peut être réalisée sous forme de site statique." ;
+  const simplifications : string[] = [];
+
+
+
+  if(normalizedPrompt.includes("application mobile"))
+    {
+      status="out_of_scope"
+      reason="Le MVP génère des sites web statiques, pas des applications mobiles"
+    }
+
+  else if(normalizedPrompt.length<20)
+    {
+      status="incomplete"
+      reason="La demande manque de détail"
+    }
+
+
+  else if(normalizedPrompt.includes("paiement") || normalizedPrompt.includes("connexion") || normalizedPrompt.includes("base de données"))
+    {
+      status="feasible_with_simplifications"
+      reason="La demande peut être simplifiée"
+      simplifications.push("Remplacer les fonctionnalités serveur par une démonstration statique dans le MVP.")
+    }
+
     response.json({
       message: "Vérification terminée.",
       feasibility:{ 
-        status: "feasible",
-        reason: "La demande peut être réalisée sous forme de site statique.",
-        simplifications: []}
+        status: status,
+        reason: reason,
+        simplifications : simplifications}
     })
 })
 
