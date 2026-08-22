@@ -11,12 +11,20 @@ type FeasibilityStatus =
   | "incomplete"
   | "out_of_scope";
 
-
 type Feasibility = { 
   status: FeasibilityStatus;
   reason: string;
   simplifications: string[]
 }
+
+type Specification = {
+  title: string;
+  summary: string;
+  pages: string[];
+  style: string;
+  features: string[];
+};
+
 
 function App() {
   const [prompt, setPrompt] = useState("");
@@ -30,6 +38,8 @@ function App() {
   const [feasibility, setFeasibility] = useState<Feasibility | null>(null);
   const [feasibilityError, setFeasibilityError] = useState<string| null>(null);
   const [simplificationsAccepted, setSimplificationAccepted] = useState(false);
+  const [specification, setSpecification] = useState<Specification | null>(null);
+  const [specificationError, setSpecificationError] = useState<string| null>(null);
 
   
   async function checkServer() {
@@ -60,6 +70,9 @@ function App() {
     setFeasibilityError(null);
     setFeasibility(null);
     setSimplificationAccepted(false)
+    setSpecification(null);
+    setSpecificationError(null);
+
     try
     {
     const result = await fetch("http://localhost:3000/api/analyze",{
@@ -109,6 +122,8 @@ function App() {
     setFeasibilityError(null);
     setFeasibility(null);
     setSimplificationAccepted(false)
+    setSpecification(null);
+    setSpecificationError(null);
 
     if(validatedPrompt === null)
       {
@@ -148,10 +163,58 @@ function App() {
     setSimplificationAccepted(true);
   }
 
+  const canContinue =
+    feasibility !== null &&
+    (
+      feasibility.status === "feasible" ||
+      (
+        feasibility.status === "feasible_with_simplifications" &&
+        simplificationsAccepted
+      )
+    );
+
+  async function handleCreateSpecification()
+  {
+    setSpecification(null);
+    setSpecificationError(null);
+
+    try{
+      if(canContinue && validatedPrompt!== null)
+      {
+          const result = await fetch("http://localhost:3000/api/specification", {
+          method:"POST",
+          headers: {"Content-Type": "application/json"},
+          body : JSON.stringify( {prompt : validatedPrompt})
+          })
+
+          const response : {
+            message : string,
+            specification : Specification } = await result.json();
+
+        if(!result.ok)
+          {
+            setSpecificationError(response.message);
+            return;
+          }
+
+        setSpecification(response.specification);
+      }
+      else
+        {
+          setSpecificationError("Le prompt n'a pas été validé")
+        }     
+    }
+    catch (erreur)
+    {
+      console.log(erreur)
+      setSpecificationError("Impossible d'avoir de réponse du serveur")
+    }
+  }
+  
   return (
     <div>
       <h1>Générateur de sites web</h1>
-
+    
       <form onSubmit={handleSubmit}>
         <textarea
           value={prompt}
@@ -185,7 +248,9 @@ function App() {
           setValidationError(null);
           setFeasibility(null);
           setFeasibilityError(null);
-          setSimplificationAccepted(false)}}
+          setSimplificationAccepted(false)
+          setSpecification(null);
+          setSpecificationError(null);}}
          
       />
        )}
@@ -195,7 +260,7 @@ function App() {
       {validatedPrompt && (<button type="button" onClick={handleCheckFeasibility}> Vérifier la faisabilité</button>)}
       {feasibility && (<div>
                         <p> Statut : {feasibility.status} </p>
-                        <p> raison : {feasibility.reason} </p>
+                        <p> Raison : {feasibility.reason} </p>
                      
                       {feasibility.simplifications.length > 0 && feasibility.status === "feasible_with_simplifications" && (
                         <div>
@@ -210,6 +275,13 @@ function App() {
                       )}
                       </div>)}
       {feasibilityError && (<p>{feasibilityError}</p>)}  
+      {canContinue && (<button type="button" onClick={handleCreateSpecification}>Créer la spécification</button>)}
+      {specification && (
+        <div>
+          <div> Titre : {specification.title} </div>
+          <div> Résumé : {specification.summary} </div>
+        </div>  )}
+      {specificationError && (<p>{specificationError}</p>)}
     </div>
   );
 }

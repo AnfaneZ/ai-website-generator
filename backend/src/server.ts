@@ -86,6 +86,29 @@ app.post("/api/check", (request, response) => {
     })
 })
 
+app.post("/api/specification", (request,response) => {
+  const {prompt} = request.body;
+  if (typeof prompt !== "string" || prompt.trim() === "") {
+    response.status(400).json({
+      message: "Le prompt doit être un texte non vide.",
+    });
+    return;
+  }
+  
+  const cleanPrompt=prompt.trim();
+
+  response.json({
+    "message": "Spécification créée.",
+    "specification": {
+      "title": "Site web généré",
+      "summary": cleanPrompt,
+      "pages": ["Accueil"],
+      "style": "Moderne et responsive",
+      "features": ["Navigation", "Section principale"]
+    }
+  })
+})
+
 app.listen(PORT, () => {
   console.log(`Serveur lancé sur http://localhost:${PORT}`);
 });
